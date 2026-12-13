@@ -12,7 +12,8 @@
   var DEPS = {
     chess: "https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js",
     engine: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js",
-    wasm: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm"
+    wasm: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm",
+    asm: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-asm.js"
   };
   var FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&display=swap";
 
@@ -75,7 +76,7 @@
     ".cc-sq.sel{box-shadow:inset 0 0 0 3px var(--accent)}",
     ".cc-sq.dot::after{content:'';position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.22)}",
     ".cc-sq.cap::after{content:'';position:absolute;inset:4px;border-radius:50%;border:3px solid rgba(0,0,0,.22)}",
-    ".cc-sq svg{width:66%;height:66%;transform:translateY(-2px);filter:var(--pshadow);pointer-events:none}",
+    ".cc-sq .cc-pc{display:block;width:66%;height:66%;max-width:none;margin:0;transform:translateY(-2px);filter:var(--pshadow);pointer-events:none;user-select:none}",
     ".cc-co{position:absolute;font-size:10px;line-height:1;pointer-events:none;color:var(--coordD)}.cc-sq.l .cc-co{color:var(--coordL)}",
     ".cc-co.r{top:3px;left:3px}.cc-co.f{bottom:2px;right:3px}",
     ".cc-badge{position:absolute;top:-1px;right:-1px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:500;display:flex;align-items:center;justify-content:center;z-index:1}",
@@ -143,16 +144,27 @@
     s.setAttribute("width", "18"); s.setAttribute("height", "18"); s.setAttribute("viewBox", "0 0 24 24");
     s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2");
     s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true");
+    ["width", "height", "min-width", "min-height"].forEach(function (k) { s.style.setProperty(k, "18px", "important"); });
+    s.style.setProperty("max-width", "none", "important");
     var p = document.createElementNS(SVGNS, "path"); p.setAttribute("d", path); s.appendChild(p);
+    p.style.setProperty("fill", "none", "important"); p.style.setProperty("stroke", "currentColor", "important");
     return s;
   }
+  // Pieces are <img> data URIs, so host-page CSS rules for svg/path cannot resize or recolour them.
+  var pieceCache = {};
   function pieceSvg(type, color) {
-    var def = PIECES[type];
-    var s = document.createElementNS(SVGNS, "svg");
-    s.setAttribute("viewBox", def.vb); s.setAttribute("aria-hidden", "true");
-    var p = document.createElementNS(SVGNS, "path");
-    p.setAttribute("d", def.d); p.setAttribute("fill", color === "w" ? "#FBFAF6" : "#1B1D20");
-    s.appendChild(p); return s;
+    var key = type + color;
+    if (!pieceCache[key]) {
+      var def = PIECES[type];
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + def.vb + '"><path fill="' +
+        (color === "w" ? "#FBFAF6" : "#1B1D20") + '" d="' + def.d + '"/></svg>';
+      pieceCache[key] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+    var img = document.createElement("img");
+    img.className = "cc-pc"; img.src = pieceCache[key]; img.alt = ""; img.draggable = false;
+    img.setAttribute("aria-hidden", "true");
+    img.style.cssText = "width:66%;height:66%;max-width:none;display:block";
+    return img;
   }
   function store(key, val) {
     try {
@@ -179,19 +191,28 @@
   }
 
   // ---------- engine ----------
-  function Engine(jsUrl, wasmUrl) {
+  // Sandboxed chat iframes differ in which worker URLs they accept, so try blob: first, then data:.
+  function makeWorker(jsUrl, wasmUrl, how) {
+    var code = "importScripts(" + JSON.stringify(jsUrl) + ");";
+    var hash = wasmUrl ? "#" + encodeURIComponent(wasmUrl) : "";
+    if (how === "blob") return new Worker(URL.createObjectURL(new Blob([code], { type: "application/javascript" })) + hash);
+    return new Worker("data:application/javascript;charset=utf-8," + encodeURIComponent(code) + hash);
+  }
+  // Workers made from blob:/data: URLs inherit the page's CSP, so a page-level check tells us whether WebAssembly can run.
+  function wasmAllowed() {
+    try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return true; } catch (e) { return false; }
+  }
+  function Engine(jsUrl, wasmUrl, how, timeout) {
     var self = this;
     this.queue = Promise.resolve();
     this.listeners = [];
     this.ready = new Promise(function (res, rej) {
       var w;
-      try {
-        var blob = new Blob(["importScripts(" + JSON.stringify(jsUrl) + ");"], { type: "application/javascript" });
-        w = new Worker(URL.createObjectURL(blob) + "#" + encodeURIComponent(wasmUrl));
-      } catch (e) { rej(e); return; }
+      try { w = makeWorker(jsUrl, wasmUrl, how); } catch (e) { rej(e); return; }
       self.w = w;
-      var t = setTimeout(function () { rej(new Error("Engine timed out")); }, 20000);
-      w.onerror = function (ev) { clearTimeout(t); rej(new Error(ev.message || "Engine failed")); };
+      var fail = function (msg) { clearTimeout(t); try { w.terminate(); } catch (e) {} rej(new Error(msg)); };
+      var t = setTimeout(function () { fail("timed out"); }, timeout || 20000);
+      w.onerror = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); fail((ev && ev.message) || "worker error"); };
       w.onmessage = function (ev) {
         var line = typeof ev.data === "string" ? ev.data : "";
         if (line === "uciok") { w.postMessage("isready"); }
@@ -284,18 +305,31 @@
     });
   };
 
+  // Try the WebAssembly build, then the plain-JS (asm.js) build for hosts whose CSP blocks WebAssembly.
   Coach.prototype.bootEngine = function () {
-    var me = this;
-    try { this.engine = new Engine(this.o.deps.engine, this.o.deps.wasm); }
-    catch (e) { this.engineState = "off"; this.render(); return; }
-    this.engine.ready.then(function () {
-      me.engineState = "on"; me.render();
-      me.analyseAll().then(function () { me.maybeEngineMove(); });
-    }, function () {
-      me.engineState = "off";
-      if (me.o.opponent === "engine") me.o.opponent = "elsie";
-      me.render();
-    });
+    var me = this, d = this.o.deps, errs = [];
+    var plans = [
+      { name: "wasm", js: d.engine, wasm: d.wasm, how: "blob", t: 15000 },
+      { name: "wasm", js: d.engine, wasm: d.wasm, how: "data", t: 15000 },
+      { name: "asm", js: d.asm, wasm: "", how: "blob", t: 40000 },
+      { name: "asm", js: d.asm, wasm: "", how: "data", t: 40000 }
+    ].filter(function (p) { return p.js && (p.name !== "wasm" || wasmAllowed()); });
+    if (!wasmAllowed()) errs.push("WebAssembly blocked by this page");
+    var next = function (i) {
+      if (i >= plans.length) {
+        me.engineState = "off"; me.engineErr = errs.join("; ");
+        if (me.o.opponent === "engine") me.o.opponent = "elsie";
+        me.render(); return;
+      }
+      var p = plans[i], eng;
+      try { eng = new Engine(p.js, p.wasm, p.how, p.t); }
+      catch (e) { errs.push(p.name + "/" + p.how + ": " + (e.message || e)); next(i + 1); return; }
+      eng.ready.then(function () {
+        me.engine = eng; me.engineKind = p.name; me.engineState = "on"; me.render();
+        me.analyseAll().then(function () { me.maybeEngineMove(); });
+      }, function (e) { errs.push(p.name + "/" + p.how + ": " + (e && e.message || e)); next(i + 1); });
+    };
+    next(0);
   };
 
   // Position FEN after k plies.
@@ -426,7 +460,7 @@
     }
     if (last && last.color !== this.o.side && this.o.opponent === "engine") L.push("Engine replied: " + last.san);
     if (cur && cur.lines && cur.lines.length) L.push("Engine eval: " + fmtEval(cur) + " (White's view), best line: " + this.pvSan(n, cur.lines[0].pv, 6));
-    else if (this.engineState !== "on") L.push("Engine: unavailable in this view.");
+    else if (this.engineState !== "on") L.push("Engine: unavailable in this view" + (this.engineErr ? " (" + this.engineErr + ")." : "."));
     var op = this.opening(n); if (op) L.push("Opening: " + op[1] + " (" + op[2] + ")");
     if (this.game.game_over()) L.push("Game over: " + this.status());
     L.push("Settings: " + JSON.stringify({ side: this.o.side, opponent: this.o.opponent, level: this.o.level, theme: this.theme, review: this.review, autoCoach: this.auto }));
@@ -575,7 +609,7 @@
     var cls = this.review ? this.classes[k] : null;
     Object.keys(this.sqs).forEach(function (s) {
       var b = me.sqs[s];
-      Array.prototype.slice.call(b.querySelectorAll("svg,.cc-badge")).forEach(function (x) { x.remove(); });
+      Array.prototype.slice.call(b.querySelectorAll(".cc-pc,.cc-badge")).forEach(function (x) { x.remove(); });
       var p = g.get(s);
       b.classList.toggle("hl", !!last && (s === last.from || s === last.to));
       b.classList.toggle("sel", s === me.sel);
@@ -624,7 +658,7 @@
     var head = h("div", { class: "cc-row", style: "align-items:flex-start" }, [
       h("div", { style: "display:flex;flex-direction:column;gap:2px;min-width:0" }, [
         h("div", { class: "cc-h" }, [op ? op[1] + " " : "Opening", op ? h("span", { class: "cc-sub", text: op[2] }) : null]),
-        h("div", { class: "cc-sub", text: this.engineState === "on" ? "Stockfish 19 lite · depth " + (ev && ev.depth || "…") : this.engineState === "loading" ? "Starting Stockfish…" : "Engine unavailable here" })
+        h("div", { class: "cc-sub", text: this.engineState === "on" ? "Stockfish 19 " + (this.engineKind === "asm" ? "asm.js" : "lite") + " · depth " + (ev && ev.depth || "…") : this.engineState === "loading" ? "Starting Stockfish…" : "Engine unavailable here" + (this.engineErr ? " (" + this.engineErr + ")" : "") })
       ]),
       h("div", { class: "cc-mono cc-h", style: "font-size:14px", text: this.engineState === "on" ? fmtEval(ev) : "" })
     ]);

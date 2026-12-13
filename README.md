@@ -12,7 +12,7 @@ ChessWithElsie moves all of that code into one file served from a CDN. Each time
 
 ```html
 <div id="cc"></div>
-<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.1/board.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.2/board.js"></script>
 <script>ChessCoach.mount("cc", { pgn: "1. d4 d5 2. c4 e6", note: "Queen's Gambit Declined..." })</script>
 ```
 
@@ -65,7 +65,7 @@ If the host's sandbox blocks Web Workers, the board still works: the coach becom
 | `autoCoach` | `false` | Send a summary to the chat after every engine reply. |
 | `coachName` | `"Elsie"` | Name shown on the note and the ask button. |
 | `playerName` | `"You"` | Name shown for the player. |
-| `deps` | jsDelivr URLs | Override `chess`, `engine` and `wasm` URLs, e.g. to self-host. |
+| `deps` | jsDelivr URLs | Override `chess`, `engine`, `wasm` and `asm` URLs, e.g. to self-host. |
 
 Theme, level, review and auto-coach choices are remembered in `localStorage` when the browser allows it.
 
@@ -89,7 +89,7 @@ The first line says why it was sent: the player asked, auto-coach fired, or (wit
 
 If you are an assistant rendering this board:
 
-1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.1`), not `@main`, so cached copies stay consistent.
+1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.2`), not `@main`, so cached copies stay consistent.
 2. **On each `[ChessWithElsie]` message**, render the loader again with:
    - `pgn` set to the `Moves:` line. If you are the opponent, append your reply move.
    - `note` set to your comment. Keep it short (two to four sentences). Explain the idea behind the moves, not just the moves.
@@ -111,6 +111,7 @@ python3 -m http.server     # then open http://localhost:8000/demo/
 - Pawns always promote to a queen.
 - Ratings come from centipawn loss at depth 14 (Best ≤ 10, Good ≤ 50, Inaccuracy ≤ 100, Mistake ≤ 250, otherwise Blunder). There is no "brilliant move" detection.
 - The opening list is small and matched by move order only, not by transposition.
+- If the host page's CSP blocks WebAssembly, the board falls back to the much slower asm.js build of Stockfish. If workers are blocked entirely, the reason is shown under the eval.
 - The lite engine is strong but not full-strength Stockfish; analysis depth is kept modest so phones stay responsive.
 
 ## Credits and licenses
