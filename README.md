@@ -12,7 +12,7 @@ ChessWithElsie moves all of that code into one file served from a CDN. Each time
 
 ```html
 <div id="cc"></div>
-<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.2/board.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.3/board.js"></script>
 <script>ChessCoach.mount("cc", { pgn: "1. d4 d5 2. c4 e6", note: "Queen's Gambit Declined..." })</script>
 ```
 
@@ -89,7 +89,7 @@ The first line says why it was sent: the player asked, auto-coach fired, or (wit
 
 If you are an assistant rendering this board:
 
-1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.2`), not `@main`, so cached copies stay consistent.
+1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.3`), not `@main`, so cached copies stay consistent.
 2. **On each `[ChessWithElsie]` message**, render the loader again with:
    - `pgn` set to the `Moves:` line. If you are the opponent, append your reply move.
    - `note` set to your comment. Keep it short (two to four sentences). Explain the idea behind the moves, not just the moves.

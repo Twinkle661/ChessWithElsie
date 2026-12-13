@@ -1,5 +1,5 @@
 /*!
- * ChessWithElsie board v0.1.2
+ * ChessWithElsie board v0.1.3
  * An in-chat chess board with a local Stockfish engine and an AI coach hook.
  * Code: MIT. Piece icons: Font Awesome Free 6 (CC BY 4.0, https://fontawesome.com/license/free).
  * Loads at runtime (not bundled): chess.js (BSD-2-Clause), Stockfish.js (GPL-3.0).
@@ -8,7 +8,7 @@
   "use strict";
   if (window.ChessCoach && window.ChessCoach.version) return;
 
-  var VERSION = "0.1.2";
+  var VERSION = "0.1.3";
   var DEPS = {
     chess: "https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js",
     engine: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js",
@@ -53,8 +53,8 @@
   var CSS = [
     ".cc{--r:18px;box-sizing:border-box;width:100%;max-width:400px;margin:0 auto;padding:20px;border-radius:24px;background:var(--bg);color:var(--text);font-family:Inter,'Noto Sans SC','PingFang SC',system-ui,sans-serif;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:16px;-webkit-font-smoothing:antialiased}",
     ".cc *{box-sizing:border-box}",
-    ":where(.cc) button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0}",
-    ".cc button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".cc .cc-b{box-sizing:border-box;font:inherit;color:inherit;cursor:pointer;border:none;padding:0;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}",
+    ".cc .cc-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     ".cc-raised{background:var(--bg);box-shadow:8px 8px 16px var(--d),-8px -8px 16px var(--l)}",
     ".cc-raised-sm{background:var(--bg);box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
     ".cc-inset{background:var(--bg);box-shadow:inset 4px 4px 8px var(--d),inset -4px -4px 8px var(--l)}",
@@ -96,13 +96,13 @@
     ".cc-h{font-weight:500}.cc-acc{color:var(--accentText);font-size:12px;font-weight:500}",
     ".cc-note{font-size:14px;line-height:1.7;white-space:pre-wrap}",
     ".cc-btn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center}",
-    ".cc-btn:disabled{opacity:.45;cursor:default}",
-    ".cc-ask{height:44px;padding:0 22px!important;border-radius:22px;background:var(--accent)!important;color:var(--onAccent)!important;font-weight:500;box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
-    ".cc-ask:disabled{opacity:.6;cursor:default}",
+    ".cc-btn.is-off{opacity:.45;cursor:default}",
+    ".cc-ask{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 22px!important;border-radius:22px;background:var(--accent)!important;color:var(--onAccent)!important;font-weight:500;box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
+    ".cc-ask.is-off{opacity:.6;cursor:default}",
     ".cc-err{color:#D24C48;font-size:12px}",
     ".cc-step{flex:none;display:flex;align-items:center;gap:2px;padding:3px;border-radius:18px;box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
-    ".cc-step button{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}",
-    ".cc-step button:disabled{opacity:.4;cursor:default}",
+    ".cc-step .cc-b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}",
+    ".cc-step .cc-b.is-off{opacity:.4;cursor:default}",
     ".cc-step output{min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--sub)}"
   ].join("\n");
 
@@ -124,12 +124,27 @@
     if (document.getElementById(id)) return;
     var n = make(); n.id = id; document.head.appendChild(n);
   }
+  // Chat hosts restyle <button> (padding, borders, transparent backgrounds), which squeezed the squares.
+  // So every "button" is a div with role=button, keyboard support and a .disabled property.
+  function fakeButton() {
+    var n = document.createElement("div"), off = false;
+    n.setAttribute("role", "button"); n.setAttribute("tabindex", "0"); n.classList.add("cc-b");
+    Object.defineProperty(n, "disabled", {
+      get: function () { return off; },
+      set: function (v) { off = !!v; n.classList.toggle("is-off", off); n.setAttribute("aria-disabled", off ? "true" : "false"); n.setAttribute("tabindex", off ? "-1" : "0"); }
+    });
+    n.addEventListener("click", function (e) { if (off) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    n.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!off) n.click(); }
+    });
+    return n;
+  }
   function h(tag, attrs, kids) {
-    var n = document.createElement(tag);
+    var n = tag === "button" ? fakeButton() : document.createElement(tag);
     if (attrs) for (var k in attrs) {
       var v = attrs[k];
       if (v == null || v === false) continue;
-      if (k === "class") n.className = v;
+      if (k === "class") n.className = (tag === "button" ? "cc-b " : "") + v;
       else if (k === "text") n.textContent = v;
       else if (k === "style") n.style.cssText = v;
       else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), v);
@@ -192,11 +207,25 @@
 
   // ---------- engine ----------
   // Sandboxed chat iframes differ in which worker URLs they accept, so try blob: first, then data:.
+  // "inline": the page fetches the engine (and wasm) itself and hands the worker blob: URLs, so the
+  // worker never makes a network request of its own (some hosts give workers no network access).
+  function fetchOk(url, kind) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return kind === "text" ? r.text() : r.arrayBuffer();
+    });
+  }
   function makeWorker(jsUrl, wasmUrl, how) {
+    if (how === "inline") {
+      return Promise.all([fetchOk(jsUrl, "text"), wasmUrl ? fetchOk(wasmUrl, "bin") : null]).then(function (r) {
+        var hash = r[1] ? "#" + encodeURIComponent(URL.createObjectURL(new Blob([r[1]], { type: "application/wasm" }))) : "";
+        return new Worker(URL.createObjectURL(new Blob([r[0]], { type: "application/javascript" })) + hash);
+      });
+    }
     var code = "importScripts(" + JSON.stringify(jsUrl) + ");";
     var hash = wasmUrl ? "#" + encodeURIComponent(wasmUrl) : "";
-    if (how === "blob") return new Worker(URL.createObjectURL(new Blob([code], { type: "application/javascript" })) + hash);
-    return new Worker("data:application/javascript;charset=utf-8," + encodeURIComponent(code) + hash);
+    if (how === "blob") return Promise.resolve(new Worker(URL.createObjectURL(new Blob([code], { type: "application/javascript" })) + hash));
+    return Promise.resolve(new Worker("data:application/javascript;charset=utf-8," + encodeURIComponent(code) + hash));
   }
   // Workers made from blob:/data: URLs inherit the page's CSP, so a page-level check tells us whether WebAssembly can run.
   function wasmAllowed() {
@@ -206,9 +235,9 @@
     var self = this;
     this.queue = Promise.resolve();
     this.listeners = [];
-    this.ready = new Promise(function (res, rej) {
-      var w;
-      try { w = makeWorker(jsUrl, wasmUrl, how); } catch (e) { rej(e); return; }
+    var made;
+    try { made = makeWorker(jsUrl, wasmUrl, how); } catch (e) { made = Promise.reject(e); }
+    this.ready = made.then(function (w) { return new Promise(function (res, rej) {
       self.w = w;
       var fail = function (msg) { clearTimeout(t); try { w.terminate(); } catch (e) {} rej(new Error(msg)); };
       var t = setTimeout(function () { fail("timed out"); }, timeout || 20000);
@@ -220,7 +249,7 @@
         self.listeners.slice().forEach(function (f) { f(line); });
       };
       w.postMessage("uci");
-    });
+    }); });
   }
   Engine.prototype.cmd = function (s) { this.w.postMessage(s); };
   // Run one search; resolves with {lines:[{cp|mate,pv}], best, depth}. Scores are from White's view.
@@ -309,6 +338,8 @@
   Coach.prototype.bootEngine = function () {
     var me = this, d = this.o.deps, errs = [];
     var plans = [
+      { name: "wasm", js: d.engine, wasm: d.wasm, how: "inline", t: 30000 },
+      { name: "asm", js: d.asm, wasm: "", how: "inline", t: 60000 },
       { name: "wasm", js: d.engine, wasm: d.wasm, how: "blob", t: 15000 },
       { name: "wasm", js: d.engine, wasm: d.wasm, how: "data", t: 15000 },
       { name: "asm", js: d.asm, wasm: "", how: "blob", t: 40000 },
