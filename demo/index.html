@@ -10,11 +10,8 @@
 <div id="cc"></div>
 <script src="../board.js"></script>
 <script>
-  // Without a chat host there is no sendPrompt(), so "Ask Elsie" copies the summary to the clipboard.
-  ChessCoach.mount("cc", {
-    pgn: "1. d4 d5 2. c4 e6",
-    note: "Queen's Gambit Declined. ...e6 shores up d5 and frees the f8 bishop, but the c8 bishop is now hemmed in by its own pawn. Nc3 adds a second attacker on d5."
-  });
+  // Without a chat host there is no sendPrompt(), so "Review" copies the summary to the clipboard.
+  ChessCoach.mount("cc", { pgn: "1. d4 d5 2. c4 e6", detailed: true });
 </script>
 </body>
 </html>
