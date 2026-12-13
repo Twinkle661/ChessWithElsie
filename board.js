@@ -44,7 +44,7 @@
     ".cc .cc-b{box-sizing:border-box;font:inherit;color:inherit;cursor:pointer;border:none;padding:0;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}",
     ".cc .cc-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     // neumorphic primitives: raised (pressable), inset (pressed / well), flat (labels: no shadow at all)
-    ".cc-raised{background:var(--bg);box-shadow:8px 8px 16px var(--d),-8px -8px 16px var(--l)}",
+    ".cc-raised{background:var(--bg);box-shadow:6px 6px 12px var(--d),-6px -6px 12px var(--l)}",
     ".cc-raised-sm{background:var(--bg);box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
     ".cc-inset{background:var(--bg);box-shadow:inset 4px 4px 8px var(--d),inset -4px -4px 8px var(--l)}",
     ".cc-row{display:flex;justify-content:space-between;align-items:center;gap:8px}",
