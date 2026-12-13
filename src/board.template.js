@@ -1,6 +1,6 @@
 /*!
  * ChessWithElsie board v__VERSION__
- * An in-chat chess board with a local Stockfish engine and an AI coach hook.
+ * An in-chat chess board with a local Stockfish engine and a hook for asking the chat assistant.
  * Code: MIT. Piece icons: Font Awesome Free 6 (CC BY 4.0, https://fontawesome.com/license/free).
  * Loads at runtime (not bundled): chess.js (BSD-2-Clause), Stockfish.js (GPL-3.0).
  */
@@ -18,6 +18,7 @@
     asm: "https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@e4de04f47ffc545d48318b65d6406f7924369ab4/engine/stockfish-19-asm.js"
   };
   var FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&display=swap";
+  var MULTIPV = 3;
 
   var PIECES = __PIECES__;
 
@@ -27,36 +28,22 @@
     night: { label: "Night", bg: "#25282C", l: "#30343A", d: "#191B1E", text: "#ECEDEE", sub: "#A5AAB0", accent: "#D4A65A", onAccent: "#1E1A12", accentText: "#E0B66E", lt: "#9AA0A6", dk: "#585F67", hlL: "#C9B57A", hlD: "#8F7D45", coordL: "#3A3F45", coordD: "#D2D6DA", swatch: "#D4A65A", shadow: "drop-shadow(0 4px 3px rgba(0,0,0,.55)) drop-shadow(0 1px 1px rgba(0,0,0,.4))" }
   };
 
+  // sym is the PGN-style annotation used in the summary sent to the chat.
   var CLASSES = {
-    book: { label: "Book", color: "#A07850", icon: "B" },
-    best: { label: "Best", color: "#5B9E4D", icon: "★" },
-    good: { label: "Good", color: "#8FB36F", icon: "✓" },
-    inaccuracy: { label: "Inaccuracy", color: "#D9AE3A", icon: "?!" },
-    mistake: { label: "Mistake", color: "#E2833A", icon: "?" },
-    blunder: { label: "Blunder", color: "#D24C48", icon: "??" }
+    best: { label: "Best", color: "#5B9E4D", icon: "★", sym: "" },
+    good: { label: "Good", color: "#8FB36F", icon: "✓", sym: "" },
+    inaccuracy: { label: "Inaccuracy", color: "#D9AE3A", icon: "?!", sym: "?!" },
+    mistake: { label: "Mistake", color: "#E2833A", icon: "?", sym: "?" },
+    blunder: { label: "Blunder", color: "#D24C48", icon: "??", sym: "??" }
   };
-  var LEGEND = ["best", "good", "book", "inaccuracy", "mistake", "blunder"];
-
-  var OPENINGS = [
-    ["e4", "King's Pawn Opening", "B00"], ["e4 e5", "Open Game", "C20"], ["e4 e5 Nf3 Nc6 Bb5", "Ruy Lopez", "C60"],
-    ["e4 e5 Nf3 Nc6 Bc4", "Italian Game", "C50"], ["e4 e5 Nf3 Nc6 Bc4 Nf6", "Two Knights Defense", "C55"],
-    ["e4 e5 Nf3 Nc6 d4", "Scotch Game", "C44"], ["e4 e5 Nf3 Nf6", "Petrov's Defense", "C42"], ["e4 e5 f4", "King's Gambit", "C30"],
-    ["e4 e5 Nc3", "Vienna Game", "C25"], ["e4 c5", "Sicilian Defense", "B20"],
-    ["e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6", "Sicilian Defense, Najdorf", "B90"], ["e4 e6", "French Defense", "C00"],
-    ["e4 c6", "Caro-Kann Defense", "B10"], ["e4 d5", "Scandinavian Defense", "B01"], ["e4 d6", "Pirc Defense", "B07"],
-    ["e4 Nf6", "Alekhine's Defense", "B02"], ["e4 g6", "Modern Defense", "B06"], ["d4", "Queen's Pawn Opening", "A40"],
-    ["d4 d5", "Queen's Pawn Game", "D00"], ["d4 d5 Bf4", "London System", "D00"], ["d4 d5 c4", "Queen's Gambit", "D06"],
-    ["d4 d5 c4 e6", "Queen's Gambit Declined", "D30"], ["d4 d5 c4 dxc4", "Queen's Gambit Accepted", "D20"],
-    ["d4 d5 c4 c6", "Slav Defense", "D10"], ["d4 Nf6", "Indian Defense", "A45"], ["d4 Nf6 c4 g6", "King's Indian Defense", "E60"],
-    ["d4 Nf6 c4 e6 Nc3 Bb4", "Nimzo-Indian Defense", "E20"], ["d4 Nf6 c4 e6 Nf3 b6", "Queen's Indian Defense", "E12"],
-    ["d4 f5", "Dutch Defense", "A80"], ["c4", "English Opening", "A10"], ["Nf3", "Réti Opening", "A04"]
-  ];
+  var LEGEND = ["best", "good", "inaccuracy", "mistake", "blunder"];
 
   var CSS = [
-    ".cc{--r:18px;box-sizing:border-box;width:100%;max-width:400px;margin:0 auto;padding:20px;border-radius:24px;background:var(--bg);color:var(--text);font-family:Inter,'Noto Sans SC','PingFang SC',system-ui,sans-serif;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:16px;-webkit-font-smoothing:antialiased}",
+    ".cc{box-sizing:border-box;width:100%;max-width:400px;margin:0 auto;padding:20px;border-radius:24px;background:var(--bg);color:var(--text);font-family:Inter,'Noto Sans SC','PingFang SC',system-ui,sans-serif;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:16px;-webkit-font-smoothing:antialiased}",
     ".cc *{box-sizing:border-box}",
     ".cc .cc-b{box-sizing:border-box;font:inherit;color:inherit;cursor:pointer;border:none;padding:0;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}",
     ".cc .cc-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    // neumorphic primitives: raised (pressable), inset (pressed / well), flat (labels: no shadow at all)
     ".cc-raised{background:var(--bg);box-shadow:8px 8px 16px var(--d),-8px -8px 16px var(--l)}",
     ".cc-raised-sm{background:var(--bg);box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
     ".cc-inset{background:var(--bg);box-shadow:inset 4px 4px 8px var(--d),inset -4px -4px 8px var(--l)}",
@@ -64,11 +51,13 @@
     ".cc-who{display:flex;align-items:center;gap:10px;min-width:0}",
     ".cc-av{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500}",
     ".cc-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cc-name span{color:var(--sub);font-weight:400}",
-    ".cc-pals{display:flex;gap:10px}",
-    ".cc-pal{width:28px;height:28px;border-radius:50%;padding:5px!important;box-shadow:2px 2px 4px var(--d),-2px -2px 4px var(--l)}",
-    ".cc-pal[aria-pressed=true]{box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
-    ".cc-pal i{display:block;width:18px;height:18px;border-radius:50%}",
-    ".cc-tray{padding:10px;border-radius:var(--r);display:flex;gap:10px;align-items:stretch}",
+    // level stepper: raised round buttons around a flat label
+    ".cc-step{flex:none;display:flex;align-items:center;gap:6px;margin-left:4px}",
+    ".cc-step .cc-b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;background:var(--bg);box-shadow:3px 3px 6px var(--d),-3px -3px 6px var(--l)}",
+    ".cc-step .cc-b:active{box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
+    ".cc-step .cc-b.is-off{opacity:.35;box-shadow:none;cursor:default}",
+    ".cc-step output{min-width:38px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--sub)}",
+    ".cc-tray{padding:10px;border-radius:18px;display:flex;gap:10px;align-items:stretch}",
     ".cc-slot{flex:none;width:20px;padding:3px;border-radius:10px;box-shadow:inset 3px 3px 6px var(--d),inset -3px -3px 6px var(--l)}",
     ".cc-strip{position:relative;width:14px;height:100%;border-radius:7px;overflow:hidden;display:flex;flex-direction:column;box-shadow:inset 0 3px 4px rgba(0,0,0,.5),inset 0 -2px 3px rgba(0,0,0,.25),inset 2px 0 2px rgba(255,255,255,.35)}",
     ".cc-strip b{display:block;transition:flex-grow .4s ease}.cc-strip .cc-sep{height:2px;flex:none;background:var(--accent)}",
@@ -86,26 +75,35 @@
     ".cc-track{position:relative;width:40px;height:22px;border-radius:11px;box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
     ".cc-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--bg);box-shadow:2px 2px 4px var(--d),-2px -2px 4px var(--l);transition:left .2s ease}",
     ".cc-switch[aria-pressed=true] .cc-knob{left:21px;background:var(--accent)}",
-    ".cc-moves{display:flex;flex-wrap:wrap;gap:4px 8px;padding:10px 12px;border-radius:12px;font-family:'JetBrains Mono',monospace;font-size:13px;min-height:42px}",
+    // ask row
+    ".cc-askrow{display:flex;gap:10px;align-items:center}",
+    ".cc .cc-in{flex:1;min-width:0;height:44px!important;margin:0!important;border:none!important;outline:none!important;border-radius:22px!important;padding:0 16px!important;background:var(--bg)!important;color:var(--text)!important;font:inherit!important;font-size:13px!important;box-shadow:inset 3px 3px 6px var(--d),inset -3px -3px 6px var(--l)!important}",
+    ".cc .cc-in::placeholder{color:var(--sub);opacity:.8}",
+    ".cc .cc-in:focus-visible{box-shadow:inset 3px 3px 6px var(--d),inset -3px -3px 6px var(--l),0 0 0 2px var(--accent)!important}",
+    ".cc-send{flex:none;display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px!important;border-radius:22px;background:var(--accent)!important;color:var(--onAccent)!important;font-weight:500;box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
+    ".cc-send:active{box-shadow:inset 2px 2px 4px rgba(0,0,0,.35)}",
+    ".cc-send.is-off{opacity:.55;cursor:default}",
+    // detailed section
+    ".cc-detail{display:flex;flex-direction:column;gap:16px}",
+    ".cc-tools{display:flex;align-items:center;gap:12px}",
+    ".cc-tool{flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg);box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
+    ".cc-tool:active{box-shadow:inset 3px 3px 6px var(--d),inset -3px -3px 6px var(--l)}",
+    ".cc-tool.is-off{opacity:.35;box-shadow:none;cursor:default}",
+    ".cc-gap{flex:1}",
+    ".cc-pal{flex:none;width:26px;height:26px;border-radius:50%;padding:5px!important;background:var(--bg);box-shadow:3px 3px 6px var(--d),-3px -3px 6px var(--l)}",
+    ".cc-pal[aria-pressed=true]{box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
+    ".cc-pal i{display:block;width:16px;height:16px;border-radius:50%}",
+    ".cc-card{padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:6px}",
+    ".cc-mono{font-family:'JetBrains Mono',monospace;font-size:13px}",
+    ".cc-ev{display:flex;align-items:baseline;gap:10px}.cc-ev b{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:500}",
+    ".cc-line{display:flex;gap:10px;white-space:nowrap;overflow:hidden}.cc-line b{color:var(--accentText);font-weight:500;flex:none;min-width:46px}",
+    ".cc-hist{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:14px}",
+    ".cc-moves{display:flex;flex-wrap:wrap;gap:4px 8px;font-family:'JetBrains Mono',monospace;font-size:13px;min-height:24px}",
     ".cc-mv{display:inline-flex;align-items:center;gap:5px;padding:2px 6px!important;border-radius:6px}",
     ".cc-mv.cur{color:var(--accentText);font-weight:500}.cc-mv i{width:6px;height:6px;border-radius:50%}",
-    ".cc-card{padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:8px}",
-    ".cc-pill{padding:2px 8px;border-radius:999px;color:#fff;font-size:12px;font-weight:500}",
-    ".cc-sub{color:var(--sub);font-size:12px}.cc-tiny{color:var(--sub);font-size:11px}",
-    ".cc-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--sub)}.cc-legend span{display:inline-flex;align-items:center;gap:4px}.cc-legend i{width:8px;height:8px;border-radius:50%}",
-    ".cc-mono{font-family:'JetBrains Mono',monospace;font-size:13px}",
-    ".cc-line{display:flex;gap:10px}.cc-line b{color:var(--accentText);font-weight:500;flex:none}",
-    ".cc-h{font-weight:500}.cc-acc{color:var(--accentText);font-size:12px;font-weight:500}",
-    ".cc-note{font-size:14px;line-height:1.7;white-space:pre-wrap}",
-    ".cc-btn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center}",
-    ".cc-btn.is-off{opacity:.45;cursor:default}",
-    ".cc-ask{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 22px!important;border-radius:22px;background:var(--accent)!important;color:var(--onAccent)!important;font-weight:500;box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
-    ".cc-ask.is-off{opacity:.6;cursor:default}",
-    ".cc-err{color:#D24C48;font-size:12px}",
-    ".cc-step{flex:none;display:flex;align-items:center;gap:2px;padding:3px;border-radius:18px;box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
-    ".cc-step .cc-b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}",
-    ".cc-step .cc-b.is-off{opacity:.4;cursor:default}",
-    ".cc-step output{min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--sub)}"
+    ".cc-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 6px 8px;border-bottom:1px solid var(--d);font-size:11px;color:var(--sub)}.cc-legend span{display:inline-flex;align-items:center;gap:4px}.cc-legend i{width:8px;height:8px;border-radius:50%}",
+    ".cc-sub{color:var(--sub);font-size:12px}.cc-tiny{color:var(--sub);font-size:11px;white-space:pre-wrap;padding:0 4px}",
+    ".cc-err{color:#D24C48;font-size:12px}"
   ].join("\n");
 
   // ---------- small helpers ----------
@@ -288,31 +286,33 @@
     return p;
   };
 
-  // ---------- coach widget ----------
+  // ---------- board widget ----------
   var uid = 0;
+  var SIDE = { w: "White", b: "Black" };
+  var FILES = "abcdefgh";
+  var PIECE_NAME = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
+
   function Coach(root, opts) {
     this.root = root;
     this.o = {
       pgn: opts.pgn || "",
-      note: opts.note || "",
       side: opts.side === "b" ? "b" : "w",
-      opponent: opts.opponent === "elsie" ? "elsie" : "engine",
+      opponent: opts.opponent === "chat" ? "chat" : "engine",
       level: Math.max(0, Math.min(20, opts.level != null ? +opts.level : (store("level") ? +store("level") : 5))),
       depth: opts.depth || 14,
-      coachName: opts.coachName || "Elsie",
       playerName: opts.playerName || "You",
       deps: Object.assign({}, DEPS, opts.deps || {})
     };
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     this.theme = THEMES[opts.theme] ? opts.theme : (THEMES[store("theme")] ? store("theme") : (dark ? "night" : "graphite"));
-    this.review = opts.review != null ? !!opts.review : store("review") !== "off";
-    this.auto = opts.autoCoach != null ? !!opts.autoCoach : store("auto") === "on";
+    this.detailed = opts.detailed != null ? !!opts.detailed : store("detailed") === "on";
     this.id = "cc" + (++uid);
-    this.evals = [];      // evals[k] = analysis of position after k plies
-    this.classes = [];    // classes[k] = class of ply k (1-based)
-    this.view = null;     // null = live, else ply index being viewed
+    this.evals = [];      // evals[k] = analysis of the position after k plies
+    this.classes = [];    // classes[k] = rating of ply k (1-based)
+    this.view = null;     // null = live, else the ply index being viewed
     this.sel = null;
-    this.waiting = false; // waiting for Elsie (opponent=elsie) or engine move
+    this.waiting = false; // waiting for the opponent's move
+    this.sending = false; // finishing analysis before a summary goes out
     this.engineState = "loading";
     this.start();
   }
@@ -351,37 +351,29 @@
     var next = function (i) {
       if (i >= plans.length) {
         me.engineState = "off"; me.engineErr = errs.join("; ");
-        if (me.o.opponent === "engine") me.o.opponent = "elsie";
+        if (me.o.opponent === "engine") me.o.opponent = "chat";
         me.render(); return;
       }
       var p = plans[i], eng;
       try { eng = new Engine(p.js, p.wasm, p.how, p.t); }
       catch (e) { errs.push(p.name + "/" + p.how + ": " + (e.message || e)); next(i + 1); return; }
       eng.ready.then(function () {
-        me.engine = eng; me.engineKind = p.name; me.engineState = "on"; me.render();
-        me.analyseAll().then(function () { me.maybeEngineMove(); });
+        me.engine = eng; me.engineState = "on"; me.render();
+        // Review waits on this, so the summary always has every move rated.
+        me.booted = me.analyseAll().then(function () { me.bootDone = true; me.maybeEngineMove(); }, function () { me.bootDone = true; });
       }, function (e) { errs.push(p.name + "/" + p.how + ": " + (e && e.message || e)); next(i + 1); });
     };
     next(0);
   };
 
-  // Position FEN after k plies.
+  // Position after k plies.
   Coach.prototype.fenAt = function (k) {
     var g = new window.Chess();
     for (var i = 0; i < k; i++) g.move(this.moves[i].san);
     return g.fen();
   };
-  Coach.prototype.sanList = function (k) { return this.moves.slice(0, k).map(function (m) { return m.san; }); };
-
-  Coach.prototype.opening = function (k) {
-    var seq = this.sanList(k).join(" "), hit = null;
-    OPENINGS.forEach(function (o) { if ((seq + " ").indexOf(o[0] + " ") === 0 && (!hit || o[0].length > hit[0].length)) hit = o; });
-    return hit;
-  };
-  Coach.prototype.isBook = function (k) {
-    var seq = this.sanList(k).join(" ");
-    return OPENINGS.some(function (o) { return (o[0] + " ").indexOf(seq + " ") === 0; });
-  };
+  // "3. " before a White move, "3… " before a Black one; k is the 1-based ply.
+  function moveNo(k) { return (Math.floor((k - 1) / 2) + 1) + (k % 2 ? ". " : "… "); }
 
   Coach.prototype.analyse = function (k) {
     var me = this, fen = this.fenAt(k);
@@ -391,30 +383,28 @@
       if (g.in_checkmate()) { e.winner = g.turn() === "w" ? "b" : "w"; e.cp = e.winner === "w" ? 3000 : -3000; }
       me.evals[k] = e; me.classify(k); me.render(); return Promise.resolve();
     }
-    return this.engine.search(fen, { depth: this.o.depth, multipv: 2 }).then(function (r) {
+    return this.engine.search(fen, { depth: this.o.depth, multipv: MULTIPV }).then(function (r) {
       var top = r.lines[0] || { cp: 0 };
-      me.evals[k] = { cp: top.cp, mate: top.mate, lines: r.lines, best: r.best, depth: r.depth };
+      me.evals[k] = { cp: top.cp, mate: top.mate, lines: r.lines, best: r.best };
       me.classify(k); if (k + 1 <= me.moves.length) me.classify(k + 1);
       me.render();
     });
   };
   Coach.prototype.analyseAll = function () {
     var me = this, p = Promise.resolve(), n = this.moves.length;
-    // current position first, then history from the start
+    // current position first, then the history from the start
     p = p.then(function () { return me.evals[n] ? null : me.analyse(n); });
     for (var k = 0; k < n; k++) (function (k) { p = p.then(function () { return me.evals[k] ? null : me.analyse(k); }); })(k);
     return p;
   };
-  // Class of ply k (the move that produced position k), from the mover's point of view.
+  // Rating of ply k (the move that produced position k), from the mover's point of view.
   Coach.prototype.classify = function (k) {
     if (k < 1) return;
     var before = this.evals[k - 1], after = this.evals[k], mv = this.moves[k - 1];
-    if (this.isBook(k)) { this.classes[k] = { key: "book", loss: 0 }; return; }
     if (!before || !after) return;
     var white = mv.color === "w";
-    var mate = after.winner && after.winner === mv.color;
     var loss = white ? cpOf(before) - cpOf(after) : cpOf(after) - cpOf(before);
-    if (mate) loss = 0;
+    if (after.winner && after.winner === mv.color) loss = 0;
     var uci = mv.from + mv.to + (mv.promotion || "");
     var key = (uci === before.best || loss <= 10) ? "best" : loss <= 50 ? "good" : loss <= 100 ? "inaccuracy" : loss <= 250 ? "mistake" : "blunder";
     var bestSan = null;
@@ -448,17 +438,16 @@
     this.moves = this.game.history({ verbose: true });
     this.sel = null; this.view = null; this.flash = null;
     var k = this.moves.length;
-    this.render();
-    if (this.o.opponent === "elsie" || this.engineState !== "on") {
+    if (this.o.opponent === "chat") {
+      // No engine opponent: the chat assistant plays the other side.
       this.waiting = !this.game.game_over();
       this.render();
-      var send = function () { me.send("move"); };
+      var send = function () { me.deliver(me.prompt("move", "")); };
       if (this.engineState === "on") this.analyse(k).then(send, send); else send();
       return;
     }
-    this.analyse(k).then(function () { return me.maybeEngineMove(); }).then(function () {
-      if (me.auto) me.send("auto");
-    });
+    this.render();
+    this.analyse(k).then(function () { return me.maybeEngineMove(); });
   };
 
   Coach.prototype.maybeEngineMove = function () {
@@ -477,34 +466,81 @@
     });
   };
 
-  Coach.prototype.prompt = function (kind) {
-    var n = this.moves.length, cur = this.evals[n], last = this.moves[n - 1], cls = this.classes[n];
-    var you = this.o.side === "w" ? "White" : "Black";
-    var pgn = this.game.pgn().replace(/\[[^\]]*\]\s*/g, "").trim();
-    var L = ["[ChessWithElsie] " + ({ ask: "The player asks for a comment.", auto: "Auto-coach update.", move: "The player moved; your turn to reply." })[kind]];
-    L.push("Moves: " + (pgn || "(start position)"));
+  // The player switches colour mid-game; the engine takes over the other side.
+  Coach.prototype.flip = function () {
+    if (this.waiting) return;
+    this.o.side = this.o.side === "w" ? "b" : "w";
+    this.sel = null;
+    this.buildSquares();
+    this.render();
+    this.maybeEngineMove();
+  };
+
+  // ---------- summary for the chat ----------
+  Coach.prototype.cleanPgn = function () {
+    return this.game.pgn().replace(/\[[^\]]*\]\s*/g, "").trim();
+  };
+  // "White: Kg1, Qd1, Rf1, Nf3, pawns a2 b2 e4 | Black: ..." so the assistant need not decode FEN or replay moves.
+  Coach.prototype.pieceList = function () {
+    var g = this.game;
+    return ["w", "b"].map(function (c) {
+      var by = { k: [], q: [], r: [], b: [], n: [], p: [] };
+      for (var f = 0; f < 8; f++) for (var r = 1; r <= 8; r++) {
+        var s = FILES[f] + r, p = g.get(s);
+        if (p && p.color === c) by[p.type].push(s);
+      }
+      var parts = [];
+      "kqrbn".split("").forEach(function (t) { by[t].forEach(function (s) { parts.push(t.toUpperCase() + s); }); });
+      if (by.p.length) parts.push("pawns " + by.p.join(" "));
+      return SIDE[c] + ": " + parts.join(", ");
+    }).join(" | ");
+  };
+  Coach.prototype.prompt = function (kind, question) {
+    var me = this, n = this.moves.length, cur = this.evals[n], last = this.moves[n - 1];
+    var L = ["[ChessWithElsie] " + (kind === "move" ? "The player moved; your turn to reply." : "The player asks for a review.")];
+    if (question) L.push("Question: " + question);
+    L.push("Moves: " + (this.cleanPgn() || "(start position)"));
+    L.push("Position, " + SIDE[this.game.turn()] + " to move: " + this.pieceList());
     L.push("FEN: " + this.game.fen());
-    L.push("Player: " + you + " | Opponent: " + (this.o.opponent === "engine" ? "Stockfish level " + this.o.level : this.o.coachName));
+    L.push("Player: " + SIDE[this.o.side] + " | Opponent: " + (this.o.opponent === "engine" ? "Stockfish level " + this.o.level : "you (the assistant)"));
     var mine = null;
     for (var i = n; i >= 1; i--) if (this.moves[i - 1].color === this.o.side) { mine = i; break; }
     if (mine) {
-      var mc = this.classes[mine], mm = this.moves[mine - 1];
-      L.push("Player's last move: " + mm.san + (mc ? " (" + CLASSES[mc.key].label + (mc.key !== "best" && mc.key !== "book" && mc.loss ? ", lost " + (mc.loss / 100).toFixed(2) : "") + (mc.bestSan ? ", engine preferred " + mc.bestSan : "") + ")" : ""));
+      var mc = this.classes[mine];
+      L.push("Player's last move: " + moveNo(mine) + this.moves[mine - 1].san + (mc ? " (" + CLASSES[mc.key].label + (mc.key !== "best" && mc.loss ? ", lost " + (mc.loss / 100).toFixed(2) : "") + (mc.bestSan ? ", engine preferred " + mc.bestSan : "") + ")" : ""));
     }
-    if (last && last.color !== this.o.side && this.o.opponent === "engine") L.push("Engine replied: " + last.san);
-    if (cur && cur.lines && cur.lines.length) L.push("Engine eval: " + fmtEval(cur) + " (White's view), best line: " + this.pvSan(n, cur.lines[0].pv, 6));
-    else if (this.engineState !== "on") L.push("Engine: unavailable in this view" + (this.engineErr ? " (" + this.engineErr + ")." : "."));
-    var op = this.opening(n); if (op) L.push("Opening: " + op[1] + " (" + op[2] + ")");
+    if (last && last.color !== this.o.side && this.o.opponent === "engine") L.push("Engine replied: " + moveNo(n) + last.san);
+    var flagged = [];
+    for (var k = 1; k <= n; k++) {
+      var c = this.classes[k];
+      if (c && CLASSES[c.key].sym) flagged.push(moveNo(k) + this.moves[k - 1].san + CLASSES[c.key].sym + " (−" + (c.loss / 100).toFixed(2) + (c.bestSan ? ", better " + c.bestSan : "") + ")");
+    }
+    if (flagged.length) L.push("Flagged moves: " + flagged.join("; "));
+    if (cur && cur.lines && cur.lines.length) {
+      L.push("Eval: " + fmtEval(cur) + " (White's view); White's expected score ≈ " + Math.round(whiteShare(cur)) + "%");
+      cur.lines.forEach(function (ln, j) { L.push("Engine line " + (j + 1) + ": " + fmtEval(ln) + "  " + me.pvSan(n, ln.pv, 6)); });
+    } else if (this.engineState !== "on") L.push("Engine: unavailable" + (this.engineErr ? " (" + this.engineErr + ")" : ""));
     if (this.game.game_over()) L.push("Game over: " + this.status());
-    L.push("Settings: " + JSON.stringify({ side: this.o.side, opponent: this.o.opponent, level: this.o.level, theme: this.theme, review: this.review, autoCoach: this.auto }));
     return L.join("\n");
   };
-  Coach.prototype.send = function (kind) {
-    var text = this.prompt(kind);
-    if (typeof window.sendPrompt === "function") { window.sendPrompt(text); this.flash = kind === "ask" ? "Sent to " + this.o.coachName : null; }
-    else if (navigator.clipboard) { navigator.clipboard.writeText(text); this.flash = "Copied. Paste it into your chat with " + this.o.coachName + "."; }
+  Coach.prototype.deliver = function (text) {
+    if (typeof window.sendPrompt === "function") { window.sendPrompt(text); this.flash = "Sent."; }
+    else if (navigator.clipboard) { navigator.clipboard.writeText(text); this.flash = "Copied. Paste it into your chat."; }
     else { this.flash = "Copy this into your chat:\n" + text; }
     this.render();
+  };
+  // Make sure the current position is analysed, so the summary always carries the engine's view.
+  Coach.prototype.ask = function () {
+    var me = this, n = this.moves.length, q = this.input.value.trim();
+    var go = function () {
+      me.sending = false;
+      me.deliver(me.prompt("ask", q));
+      me.input.value = "";
+    };
+    if (this.engineState === "on" && (!this.bootDone || !this.evals[n])) {
+      this.sending = true; this.flash = "Analysing…"; this.render();
+      Promise.resolve(this.booted).then(function () { return me.evals[n] ? null : me.analyse(n); }).then(go, go);
+    } else go();
   };
 
   Coach.prototype.pvSan = function (k, pv, max) {
@@ -526,8 +562,8 @@
     if (g.in_threefold_repetition()) return "Draw by repetition";
     if (g.insufficient_material()) return "Draw · insufficient material";
     if (g.in_draw()) return "Draw";
-    if (!this.live()) return "Viewing move " + this.view + " of " + this.moves.length;
-    if (this.waiting) return this.o.opponent === "engine" ? "Engine is thinking…" : "Waiting for " + this.o.coachName + "…";
+    if (!this.live()) return "Move " + this.view + " of " + this.moves.length;
+    if (this.waiting) return this.o.opponent === "engine" ? "Engine is thinking…" : "Waiting for the chat…";
     return g.turn() === this.o.side ? "to move" + (g.in_check() ? " · check" : "") : "waiting";
   };
 
@@ -535,70 +571,72 @@
   Coach.prototype.build = function () {
     var me = this;
     this.root.textContent = "";
-    var el = this.el = h("div", { class: "cc", role: "group", "aria-label": "Chess board with coach" });
-    var sideName = function (c) { return c === "w" ? "White" : "Black"; };
-    var opp = this.o.side === "w" ? "b" : "w";
+    var el = this.el = h("div", { class: "cc", role: "group", "aria-label": "Chess board" });
 
-    this.oppName = h("div", { class: "cc-name" });
-    var pals = h("div", { class: "cc-pals" });
-    this.palBtns = Object.keys(THEMES).map(function (k) {
-      var b = h("button", { class: "cc-pal", "aria-label": THEMES[k].label + " theme", onclick: function () { me.theme = k; store("theme", k); me.render(); } }, [h("i", { style: "background:" + THEMES[k].swatch })]);
-      pals.appendChild(b); return b;
-    });
+    // header: opponent + engine level
     this.oppAv = h("div", { class: "cc-av cc-raised-sm" });
+    this.oppName = h("div", { class: "cc-name" });
     var setLevel = function (d) { me.o.level = Math.max(0, Math.min(20, me.o.level + d)); store("level", String(me.o.level)); me.render(); };
-    this.lvMinus = h("button", { class: "cc-raised-sm", "aria-label": "Easier", onclick: function () { setLevel(-1); } }, ["−"]);
-    this.lvPlus = h("button", { class: "cc-raised-sm", "aria-label": "Harder", onclick: function () { setLevel(1); } }, ["+"]);
+    this.lvMinus = h("button", { "aria-label": "Easier", onclick: function () { setLevel(-1); } }, ["−"]);
+    this.lvPlus = h("button", { "aria-label": "Harder", onclick: function () { setLevel(1); } }, ["+"]);
     this.lvOut = h("output", { "aria-live": "polite" });
     this.stepper = h("div", { class: "cc-step", role: "group", "aria-label": "Engine level" }, [this.lvMinus, this.lvOut, this.lvPlus]);
-    el.appendChild(h("div", { class: "cc-row" }, [h("div", { class: "cc-who" }, [this.oppAv, this.oppName, this.stepper]), pals]));
+    el.appendChild(h("div", { class: "cc-who" }, [this.oppAv, this.oppName, this.stepper]));
 
+    // board with eval strip
     this.stripTop = h("b"); this.stripBot = h("b");
     this.slot = h("div", { class: "cc-slot", role: "img" }, [h("div", { class: "cc-strip" }, [this.stripTop, h("b", { class: "cc-sep" }), this.stripBot])]);
     this.board = h("div", { class: "cc-board", role: "grid", "aria-label": "Board" });
-    this.sqs = {};
-    var files = "abcdefgh";
-    for (var i = 0; i < 64; i++) {
-      var r = this.o.side === "w" ? 8 - Math.floor(i / 8) : 1 + Math.floor(i / 8);
-      var f = this.o.side === "w" ? i % 8 : 7 - (i % 8);
-      var name = files[f] + r;
-      var b = h("button", { class: "cc-sq" + ((f + r) % 2 === 0 ? " l" : ""), "data-sq": name, onclick: (function (n) { return function () { me.tap(n); }; })(name) });
-      if (i % 8 === 0) b.appendChild(h("span", { class: "cc-co r", text: String(r) }));
-      if (i >= 56) b.appendChild(h("span", { class: "cc-co f", text: files[f] }));
-      this.sqs[name] = b; this.board.appendChild(b);
-    }
+    this.buildSquares();
     el.appendChild(h("div", { class: "cc-tray cc-raised" }, [this.slot, this.board]));
 
+    // player + detailed switch
+    this.youAv = h("div", { class: "cc-av cc-raised-sm", text: this.o.playerName.charAt(0).toUpperCase() });
     this.youName = h("div", { class: "cc-name" });
-    this.reviewBtn = h("button", { class: "cc-switch", "aria-label": "Move review", onclick: function () { me.review = !me.review; store("review", me.review ? "on" : "off"); me.render(); } }, ["Review", h("span", { class: "cc-track" }, [h("span", { class: "cc-knob" })])]);
-    el.appendChild(h("div", { class: "cc-row" }, [h("div", { class: "cc-who" }, [h("div", { class: "cc-av cc-raised-sm", text: this.o.playerName.charAt(0).toUpperCase() }), this.youName]), this.reviewBtn]));
+    this.detailBtn = h("button", { class: "cc-switch", "aria-label": "Detailed view", onclick: function () { me.detailed = !me.detailed; store("detailed", me.detailed ? "on" : "off"); me.render(); } }, ["Detailed", h("span", { class: "cc-track" }, [h("span", { class: "cc-knob" })])]);
+    el.appendChild(h("div", { class: "cc-row" }, [h("div", { class: "cc-who" }, [this.youAv, this.youName]), this.detailBtn]));
 
-    this.movesEl = h("div", { class: "cc-moves cc-inset", "aria-label": "Moves" });
-    el.appendChild(this.movesEl);
-
-    this.reviewCard = h("div", { class: "cc-card cc-raised" });
-    el.appendChild(this.reviewCard);
-
+    // detailed: tools, engine lines, move list with legend. Sits above the ask row,
+    // so the question box and Review stay at the bottom, next to the chat's own input.
+    this.prevBtn = h("button", { class: "cc-tool", "aria-label": "Previous move", onclick: function () { me.step(-1); } }, [icon("M15 6l-6 6 6 6")]);
+    this.nextBtn = h("button", { class: "cc-tool", "aria-label": "Next move", onclick: function () { me.step(1); } }, [icon("M9 6l6 6-6 6")]);
+    this.flipBtn = h("button", { class: "cc-tool", "aria-label": "Switch sides", title: "Switch sides", onclick: function () { me.flip(); } }, [icon("M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4")]);
+    var tools = h("div", { class: "cc-tools" }, [this.prevBtn, this.nextBtn, this.flipBtn, h("div", { class: "cc-gap" })]);
+    this.palBtns = Object.keys(THEMES).map(function (k) {
+      var b = h("button", { class: "cc-pal", "aria-label": THEMES[k].label + " theme", title: THEMES[k].label, onclick: function () { me.theme = k; store("theme", k); me.render(); } }, [h("i", { style: "background:" + THEMES[k].swatch })]);
+      tools.appendChild(b); return b;
+    });
     this.engineCard = h("div", { class: "cc-card cc-inset" });
-    el.appendChild(this.engineCard);
+    var legend = h("div", { class: "cc-legend" });
+    LEGEND.forEach(function (key) { legend.appendChild(h("span", {}, [h("i", { style: "background:" + CLASSES[key].color }), CLASSES[key].label])); });
+    this.movesEl = h("div", { class: "cc-moves", "aria-label": "Moves" });
+    this.detail = h("div", { class: "cc-detail" }, [tools, this.engineCard, h("div", { class: "cc-hist cc-inset" }, [legend, this.movesEl])]);
+    el.appendChild(this.detail);
 
-    this.noteHint = h("div", { class: "cc-tiny" });
-    this.autoBtn = h("button", { class: "cc-switch", "aria-label": "Auto-coach", onclick: function () { me.auto = !me.auto; store("auto", me.auto ? "on" : "off"); me.render(); } }, ["Auto", h("span", { class: "cc-track" }, [h("span", { class: "cc-knob" })])]);
-    this.noteText = h("div", { class: "cc-note" });
+    // ask: optional question + send
+    this.input = h("input", { class: "cc-in", type: "text", placeholder: "Question (optional)", "aria-label": "Question for the review", enterkeyhint: "send",
+      onkeydown: function (e) { if (e.key === "Enter" && !e.isComposing && !me.askBtn.disabled) { e.preventDefault(); me.ask(); } } });
+    this.askBtn = h("button", { class: "cc-send", onclick: function () { me.ask(); } }, ["Review"]);
+    el.appendChild(h("div", { class: "cc-askrow" }, [this.input, this.askBtn]));
     this.flashEl = h("div", { class: "cc-tiny" });
-    this.noteCard = h("div", { class: "cc-card cc-raised", style: "gap:4px" }, [
-      h("div", { class: "cc-row" }, [h("div", {}, [h("div", { class: "cc-acc", text: this.o.coachName + "’s note" }), this.noteHint]), this.autoBtn]),
-      this.noteText, this.flashEl
-    ]);
-    el.appendChild(this.noteCard);
+    el.appendChild(this.flashEl);
 
-    this.prevBtn = h("button", { class: "cc-btn cc-raised-sm", "aria-label": "Previous move", onclick: function () { me.step(-1); } }, [icon("M15 6l-6 6 6 6")]);
-    this.nextBtn = h("button", { class: "cc-btn cc-raised-sm", "aria-label": "Next move", onclick: function () { me.step(1); } }, [icon("M9 6l6 6-6 6")]);
-    this.askBtn = h("button", { class: "cc-ask", onclick: function () { me.send("ask"); } }, ["Ask " + this.o.coachName + " ↗"]);
-    el.appendChild(h("div", { class: "cc-row" }, [h("div", { style: "display:flex;gap:12px" }, [this.prevBtn, this.nextBtn]), this.askBtn]));
-
-    this.sideName = sideName; this.oppSide = opp;
     this.root.appendChild(el);
+  };
+
+  Coach.prototype.buildSquares = function () {
+    var me = this, white = this.o.side === "w";
+    this.board.textContent = "";
+    this.sqs = {};
+    for (var i = 0; i < 64; i++) {
+      var r = white ? 8 - Math.floor(i / 8) : 1 + Math.floor(i / 8);
+      var f = white ? i % 8 : 7 - (i % 8);
+      var name = FILES[f] + r;
+      var b = h("button", { class: "cc-sq" + ((f + r) % 2 === 0 ? " l" : ""), "data-sq": name, onclick: (function (n) { return function () { me.tap(n); }; })(name) });
+      if (i % 8 === 0) b.appendChild(h("span", { class: "cc-co r", text: String(r) }));
+      if (i >= 56) b.appendChild(h("span", { class: "cc-co f", text: FILES[f] }));
+      this.sqs[name] = b; this.board.appendChild(b);
+    }
   };
 
   Coach.prototype.step = function (d) {
@@ -612,22 +650,21 @@
     var me = this, t = THEMES[this.theme], el = this.el;
     ["bg", "l", "d", "text", "sub", "accent", "onAccent", "accentText", "lt", "dk", "hlL", "hlD", "coordL", "coordD"].forEach(function (k) { el.style.setProperty("--" + k, t[k]); });
     el.style.setProperty("--pshadow", t.shadow);
-    this.palBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", Object.keys(THEMES)[i] === me.theme); });
 
     var n = this.moves.length, k = this.view == null ? n : this.view;
     var g = k === n ? this.game : new window.Chess(this.fenAt(k));
+    var engineOn = this.engineState === "on";
 
-    var oppLabel = this.o.opponent === "engine" ? "Stockfish" : this.o.coachName;
+    // header
+    var oppLabel = this.o.opponent === "engine" ? "Stockfish" : "Chat";
     this.oppAv.textContent = oppLabel.charAt(0);
     this.oppName.textContent = oppLabel + " ";
-    if (this.o.opponent !== "engine") this.oppName.appendChild(h("span", { text: "· " + this.sideName(this.oppSide) }));
+    this.oppName.appendChild(h("span", { text: "· " + SIDE[this.o.side === "w" ? "b" : "w"] }));
     this.stepper.style.display = this.o.opponent === "engine" && this.engineState !== "off" ? "" : "none";
     this.lvOut.textContent = "Lv " + this.o.level;
     this.lvMinus.disabled = this.o.level <= 0; this.lvPlus.disabled = this.o.level >= 20;
-    this.youName.textContent = this.o.playerName + " ";
-    this.youName.appendChild(h("span", { text: "· " + this.sideName(this.o.side) + " · " + this.status() }));
 
-    // eval strip (white at the player's side if playing white)
+    // eval strip (the player's colour at the bottom)
     var ev = this.evals[k], ws = whiteShare(ev);
     var topIsBlack = this.o.side === "w";
     this.stripTop.style.background = topIsBlack ? "#2A2D31" : "#F2F1EC";
@@ -639,7 +676,7 @@
     // board
     var last = k > 0 ? this.moves[k - 1] : null;
     var targets = this.sel ? this.game.moves({ square: this.sel, verbose: true }) : [];
-    var cls = this.review ? this.classes[k] : null;
+    var cls = this.detailed ? this.classes[k] : null;
     Object.keys(this.sqs).forEach(function (s) {
       var b = me.sqs[s];
       Array.prototype.slice.call(b.querySelectorAll(".cc-pc,.cc-badge")).forEach(function (x) { x.remove(); });
@@ -654,67 +691,50 @@
         var c = CLASSES[cls.key];
         b.appendChild(h("span", { class: "cc-badge", style: "background:" + c.color, text: c.icon, "aria-hidden": "true" }));
       }
-      b.setAttribute("aria-label", s + (p ? " " + (p.color === "w" ? "white " : "black ") + ({ k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" })[p.type] : ""));
+      b.setAttribute("aria-label", s + (p ? " " + (p.color === "w" ? "white " : "black ") + PIECE_NAME[p.type] : ""));
     });
 
-    // moves
+    // player row
+    this.youName.textContent = this.o.playerName + " ";
+    this.youName.appendChild(h("span", { text: "· " + SIDE[this.o.side] + " · " + this.status() }));
+    this.detailBtn.setAttribute("aria-pressed", this.detailed);
+
+    // ask row
+    this.askBtn.disabled = this.waiting || this.sending;
+    this.flashEl.textContent = this.flash || this.error || "";
+    this.flashEl.style.display = this.flashEl.textContent ? "" : "none";
+
+    // detailed
+    this.detail.style.display = this.detailed ? "" : "none";
+    if (!this.detailed) return;
+    this.prevBtn.disabled = k === 0;
+    this.nextBtn.disabled = k === n;
+    this.flipBtn.disabled = this.waiting || this.o.opponent !== "engine" || !engineOn;
+    this.palBtns.forEach(function (b, i) { b.setAttribute("aria-pressed", Object.keys(THEMES)[i] === me.theme); });
+
+    this.engineCard.textContent = "";
+    if (!engineOn) {
+      this.engineCard.appendChild(h("div", { class: "cc-sub", text: this.engineState === "loading" ? "Starting Stockfish…" : "Engine unavailable here" + (this.engineErr ? " (" + this.engineErr + ")" : "") }));
+    } else if (!ev) {
+      this.engineCard.appendChild(h("div", { class: "cc-sub", text: "Analysing…" }));
+    } else {
+      var mine = Math.round(this.o.side === "w" ? ws : 100 - ws);
+      this.engineCard.appendChild(h("div", { class: "cc-ev" }, [h("b", { text: fmtEval(ev) }), h("span", { class: "cc-sub", text: ev.winner ? "" : "you ≈ " + mine + "%" })]));
+      if (ev.lines && ev.lines.length) {
+        var box = h("div", { class: "cc-mono", style: "display:flex;flex-direction:column;gap:4px" });
+        ev.lines.slice(0, MULTIPV).forEach(function (ln) { box.appendChild(h("div", { class: "cc-line" }, [h("b", { text: fmtEval(ln) }), h("span", { text: me.pvSan(k, ln.pv, 4) })])); });
+        this.engineCard.appendChild(box);
+      }
+    }
+
     this.movesEl.textContent = "";
     if (!n) this.movesEl.appendChild(h("span", { class: "cc-sub", text: "No moves yet" }));
     this.moves.forEach(function (m, i) {
       var c = me.classes[i + 1];
       var chip = h("button", { class: "cc-mv" + (i + 1 === k ? " cur" : ""), onclick: function () { me.view = i + 1 === n ? null : i + 1; me.sel = null; me.render(); } },
-        [(m.color === "w" ? (Math.floor(i / 2) + 1) + ". " : "") + m.san, h("i", { style: "background:" + (me.review && c ? CLASSES[c.key].color : "transparent") })]);
+        [(m.color === "w" ? (Math.floor(i / 2) + 1) + ". " : "") + m.san, h("i", { style: "background:" + (c ? CLASSES[c.key].color : "transparent") })]);
       me.movesEl.appendChild(chip);
     });
-
-    // review card
-    this.reviewCard.style.display = this.review ? "" : "none";
-    this.reviewCard.textContent = "";
-    if (this.review) {
-      var rc = this.classes[k], row = h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" });
-      if (rc && last) {
-        row.appendChild(h("span", { class: "cc-pill", style: "background:" + CLASSES[rc.key].color, text: CLASSES[rc.key].label }));
-        row.appendChild(h("span", { class: "cc-h", text: (Math.floor((k - 1) / 2) + 1) + (last.color === "w" ? ". " : "… ") + last.san }));
-        row.appendChild(h("span", { class: "cc-sub", text: rc.key === "book" ? "opening theory" : "Δ " + (rc.loss / 100).toFixed(2) + (rc.bestSan ? " · best was " + rc.bestSan : "") }));
-      } else {
-        row.appendChild(h("span", { class: "cc-sub", text: !last ? "Make a move to see it rated." : this.engineState === "on" ? "Rating this move…" : "Move ratings need the engine." }));
-      }
-      this.reviewCard.appendChild(row);
-      var lg = h("div", { class: "cc-legend" });
-      LEGEND.forEach(function (key) { lg.appendChild(h("span", {}, [h("i", { style: "background:" + CLASSES[key].color }), CLASSES[key].label])); });
-      this.reviewCard.appendChild(lg);
-    }
-
-    // engine card
-    this.engineCard.textContent = "";
-    var op = this.opening(k);
-    var head = h("div", { class: "cc-row", style: "align-items:flex-start" }, [
-      h("div", { style: "display:flex;flex-direction:column;gap:2px;min-width:0" }, [
-        h("div", { class: "cc-h" }, [op ? op[1] + " " : "Opening", op ? h("span", { class: "cc-sub", text: op[2] }) : null]),
-        h("div", { class: "cc-sub", text: this.engineState === "on" ? "Stockfish 19 " + (this.engineKind === "asm" ? "asm.js" : "lite") + " · depth " + (ev && ev.depth || "…") : this.engineState === "loading" ? "Starting Stockfish…" : "Engine unavailable here" + (this.engineErr ? " (" + this.engineErr + ")" : "") })
-      ]),
-      h("div", { class: "cc-mono cc-h", style: "font-size:14px", text: this.engineState === "on" ? fmtEval(ev) : "" })
-    ]);
-    this.engineCard.appendChild(head);
-    if (ev && ev.lines && ev.lines.length) {
-      var box = h("div", { style: "display:flex;flex-direction:column;gap:4px", class: "cc-mono" });
-      ev.lines.slice(0, 2).forEach(function (ln) { box.appendChild(h("div", { class: "cc-line" }, [h("b", { text: fmtEval(ln) }), h("span", { text: me.pvSan(k, ln.pv, 4) })])); });
-      this.engineCard.appendChild(box);
-    }
-
-    // note
-    this.noteHint.textContent = this.auto ? "Updates after every move" : "Updates when you tap Ask " + this.o.coachName;
-    this.autoBtn.setAttribute("aria-pressed", this.auto);
-    this.autoBtn.style.display = this.o.opponent === "engine" ? "" : "none";
-    this.reviewBtn.setAttribute("aria-pressed", this.review);
-    this.noteText.textContent = this.o.note || "Tap Ask " + this.o.coachName + " for a comment on this position.";
-    this.noteText.style.color = this.o.note ? "" : "var(--sub)";
-    this.flashEl.textContent = this.flash || this.error || "";
-    this.flashEl.style.display = this.flashEl.textContent ? "" : "none";
-
-    this.prevBtn.disabled = k === 0;
-    this.nextBtn.disabled = k === n;
-    this.askBtn.disabled = this.waiting && this.o.opponent === "elsie";
   };
 
   window.ChessCoach = {
