@@ -11,9 +11,11 @@
   var VERSION = "__VERSION__";
   var DEPS = {
     chess: "https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js",
-    engine: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js",
-    wasm: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm",
-    asm: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-asm.js"
+    // The stockfish npm package is over jsDelivr's 150 MB limit (HTTP 403), so the builds are vendored in engine/,
+    // pinned to the commit that added them.
+    engine: "https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@e4de04f47ffc545d48318b65d6406f7924369ab4/engine/stockfish-19-lite-single.js",
+    wasm: "https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@e4de04f47ffc545d48318b65d6406f7924369ab4/engine/stockfish-19-lite-single.wasm",
+    asm: "https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@e4de04f47ffc545d48318b65d6406f7924369ab4/engine/stockfish-19-asm.js"
   };
   var FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&display=swap";
 

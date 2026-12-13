@@ -12,7 +12,7 @@ ChessWithElsie moves all of that code into one file served from a CDN. Each time
 
 ```html
 <div id="cc"></div>
-<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.3/board.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.4/board.js"></script>
 <script>ChessCoach.mount("cc", { pgn: "1. d4 d5 2. c4 e6", note: "Queen's Gambit Declined..." })</script>
 ```
 
@@ -89,7 +89,7 @@ The first line says why it was sent: the player asked, auto-coach fired, or (wit
 
 If you are an assistant rendering this board:
 
-1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.3`), not `@main`, so cached copies stay consistent.
+1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.4`), not `@main`, so cached copies stay consistent.
 2. **On each `[ChessWithElsie]` message**, render the loader again with:
    - `pgn` set to the `Moves:` line. If you are the opponent, append your reply move.
    - `note` set to your comment. Keep it short (two to four sentences). Explain the idea behind the moves, not just the moves.
@@ -118,5 +118,5 @@ python3 -m http.server     # then open http://localhost:8000/demo/
 
 - Code in this repository: [MIT](LICENSE).
 - Piece icons: [Font Awesome Free 6](https://fontawesome.com) by Fonticons, Inc., licensed [CC BY 4.0](https://fontawesome.com/license/free). They are the same glyphs Nerd Fonts ships as `nf-fa-chess_*`.
-- Loaded at runtime, not included here: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause) and [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), a WebAssembly port of [Stockfish](https://stockfishchess.org).
+- Loaded at runtime: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause, from jsDelivr) and [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), a WebAssembly port of [Stockfish](https://stockfishchess.org). The Stockfish builds are vendored, unmodified, in [`engine/`](engine/) under their own GPL-3.0 license, because jsDelivr won't serve the oversized npm package.
 - Fonts: Inter, JetBrains Mono and Noto Sans SC via Google Fonts (SIL Open Font License).
