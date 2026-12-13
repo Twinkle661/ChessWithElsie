@@ -22,7 +22,7 @@ Move rules, the engine and move ratings all run in the browser. The chat only gr
 
 - **Play against Stockfish 19** (lite NNUE build, WebAssembly, in a Web Worker). Set the level from 0 to 20 with the − / + buttons next to its name.
 - **Review button with an optional question.** Type something like "what if I play Ka3?" and tap Review; the board sends the position, the engine's view and your question to the chat.
-- **Simple by default.** With *Detailed* off you see only the board, the eval strip and the Review row. Turn it on and a panel opens between the board and the Review row (which always stays at the bottom, next to the chat's own input), with:
+- **Simple by default.** With *Detailed* off you see only the board, the eval strip and the Review row ([screenshot](docs/board.png)). Turn it on and a panel opens between the board and the Review row (which always stays at the bottom, next to the chat's own input), with:
   - history arrows, a switch-sides button and the theme swatches;
   - the eval with your expected score and the engine's top three lines;
   - the move history, with the rating legend on top and a coloured dot per move.
