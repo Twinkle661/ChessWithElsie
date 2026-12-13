@@ -12,7 +12,7 @@ ChessWithElsie moves all of that code into one file served from a CDN. Each time
 
 ```html
 <div id="cc"></div>
-<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.0/board.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Twinkle661/ChessWithElsie@v0.1.1/board.js"></script>
 <script>ChessCoach.mount("cc", { pgn: "1. d4 d5 2. c4 e6", note: "Queen's Gambit Declined..." })</script>
 ```
 
@@ -20,7 +20,7 @@ Everything else happens in the browser: move rules, the engine, move ratings. Th
 
 ## Features
 
-- **Play against Stockfish 19** (lite NNUE build, WebAssembly, in a Web Worker). Adjustable level 0–20.
+- **Play against Stockfish 19** (lite NNUE build, WebAssembly, in a Web Worker). Set the level from 0 to 20 with the − / + buttons next to its name.
 - **Live evaluation bar**, with the top two engine lines shown in standard notation.
 - **Move review**: every move is rated (Best, Good, Book, Inaccuracy, Mistake, Blunder) from the engine's centipawn loss, with a badge on the board and dots in the move list. Can be switched off.
 - **Opening names** with ECO codes for about 30 common openings.
@@ -58,7 +58,7 @@ If the host's sandbox blocks Web Workers, the board still works: the coach becom
 | `note` | `""` | The coach's comment for this position. Plain text; newlines are kept. |
 | `side` | `"w"` | Which side the player plays (`"w"` or `"b"`). The board flips for Black. |
 | `opponent` | `"engine"` | `"engine"`: Stockfish plays the other side. `"elsie"`: the assistant plays, and each move is sent to the chat. |
-| `level` | `5` | Stockfish skill level, 0–20. |
+| `level` | saved or `5` | Stockfish skill level, 0–20. The player can change it on the board. |
 | `depth` | `14` | Analysis depth for the eval bar, engine lines and ratings. |
 | `theme` | saved or auto | `"graphite"`, `"mist"` or `"night"`. |
 | `review` | `true` | Show move ratings. |
@@ -67,7 +67,7 @@ If the host's sandbox blocks Web Workers, the board still works: the coach becom
 | `playerName` | `"You"` | Name shown for the player. |
 | `deps` | jsDelivr URLs | Override `chess`, `engine` and `wasm` URLs, e.g. to self-host. |
 
-Theme, review and auto-coach choices are remembered in `localStorage` when the browser allows it.
+Theme, level, review and auto-coach choices are remembered in `localStorage` when the browser allows it.
 
 ## What the board sends
 
@@ -89,7 +89,7 @@ The first line says why it was sent: the player asked, auto-coach fired, or (wit
 
 If you are an assistant rendering this board:
 
-1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.0`), not `@main`, so cached copies stay consistent.
+1. **Render the loader, never the board's code.** Use the snippet above with a pinned tag (`@v0.1.1`), not `@main`, so cached copies stay consistent.
 2. **On each `[ChessWithElsie]` message**, render the loader again with:
    - `pgn` set to the `Moves:` line. If you are the opponent, append your reply move.
    - `note` set to your comment. Keep it short (two to four sentences). Explain the idea behind the moves, not just the moves.

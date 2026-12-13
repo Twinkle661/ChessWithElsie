@@ -1,5 +1,5 @@
 /*!
- * ChessWithElsie board v0.1.0
+ * ChessWithElsie board v0.1.1
  * An in-chat chess board with a local Stockfish engine and an AI coach hook.
  * Code: MIT. Piece icons: Font Awesome Free 6 (CC BY 4.0, https://fontawesome.com/license/free).
  * Loads at runtime (not bundled): chess.js (BSD-2-Clause), Stockfish.js (GPL-3.0).
@@ -8,7 +8,7 @@
   "use strict";
   if (window.ChessCoach && window.ChessCoach.version) return;
 
-  var VERSION = "0.1.0";
+  var VERSION = "0.1.1";
   var DEPS = {
     chess: "https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js",
     engine: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js",
@@ -98,7 +98,11 @@
     ".cc-btn:disabled{opacity:.45;cursor:default}",
     ".cc-ask{height:44px;padding:0 22px!important;border-radius:22px;background:var(--accent)!important;color:var(--onAccent)!important;font-weight:500;box-shadow:4px 4px 8px var(--d),-4px -4px 8px var(--l)}",
     ".cc-ask:disabled{opacity:.6;cursor:default}",
-    ".cc-err{color:#D24C48;font-size:12px}"
+    ".cc-err{color:#D24C48;font-size:12px}",
+    ".cc-step{flex:none;display:flex;align-items:center;gap:2px;padding:3px;border-radius:18px;box-shadow:inset 2px 2px 4px var(--d),inset -2px -2px 4px var(--l)}",
+    ".cc-step button{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}",
+    ".cc-step button:disabled{opacity:.4;cursor:default}",
+    ".cc-step output{min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--sub)}"
   ].join("\n");
 
   // ---------- small helpers ----------
@@ -241,7 +245,7 @@
       note: opts.note || "",
       side: opts.side === "b" ? "b" : "w",
       opponent: opts.opponent === "elsie" ? "elsie" : "engine",
-      level: opts.level == null ? 5 : Math.max(0, Math.min(20, +opts.level)),
+      level: Math.max(0, Math.min(20, opts.level != null ? +opts.level : (store("level") ? +store("level") : 5))),
       depth: opts.depth || 14,
       coachName: opts.coachName || "Elsie",
       playerName: opts.playerName || "You",
@@ -475,7 +479,12 @@
       pals.appendChild(b); return b;
     });
     this.oppAv = h("div", { class: "cc-av cc-raised-sm" });
-    el.appendChild(h("div", { class: "cc-row" }, [h("div", { class: "cc-who" }, [this.oppAv, this.oppName]), pals]));
+    var setLevel = function (d) { me.o.level = Math.max(0, Math.min(20, me.o.level + d)); store("level", String(me.o.level)); me.render(); };
+    this.lvMinus = h("button", { class: "cc-raised-sm", "aria-label": "Easier", onclick: function () { setLevel(-1); } }, ["−"]);
+    this.lvPlus = h("button", { class: "cc-raised-sm", "aria-label": "Harder", onclick: function () { setLevel(1); } }, ["+"]);
+    this.lvOut = h("output", { "aria-live": "polite" });
+    this.stepper = h("div", { class: "cc-step", role: "group", "aria-label": "Engine level" }, [this.lvMinus, this.lvOut, this.lvPlus]);
+    el.appendChild(h("div", { class: "cc-row" }, [h("div", { class: "cc-who" }, [this.oppAv, this.oppName, this.stepper]), pals]));
 
     this.stripTop = h("b"); this.stripBot = h("b");
     this.slot = h("div", { class: "cc-slot", role: "img" }, [h("div", { class: "cc-strip" }, [this.stripTop, h("b", { class: "cc-sep" }), this.stripBot])]);
@@ -544,7 +553,10 @@
     var oppLabel = this.o.opponent === "engine" ? "Stockfish" : this.o.coachName;
     this.oppAv.textContent = oppLabel.charAt(0);
     this.oppName.textContent = oppLabel + " ";
-    this.oppName.appendChild(h("span", { text: "· " + this.sideName(this.oppSide) + (this.o.opponent === "engine" ? " · level " + this.o.level : "") }));
+    if (this.o.opponent !== "engine") this.oppName.appendChild(h("span", { text: "· " + this.sideName(this.oppSide) }));
+    this.stepper.style.display = this.o.opponent === "engine" && this.engineState !== "off" ? "" : "none";
+    this.lvOut.textContent = "Lv " + this.o.level;
+    this.lvMinus.disabled = this.o.level <= 0; this.lvPlus.disabled = this.o.level >= 20;
     this.youName.textContent = this.o.playerName + " ";
     this.youName.appendChild(h("span", { text: "· " + this.sideName(this.o.side) + " · " + this.status() }));
 
